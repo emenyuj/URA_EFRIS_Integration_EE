@@ -389,7 +389,8 @@ codeunit 50004 "ASL.EFRIS.EFRISInterface"
         ItemUnitOfMeasure.Reset();
         ItemUnitOfMeasure.SetRange(ItemUnitOfMeasure."Item No.", Item."No.");
         ItemUnitOfMeasure.SetFilter(ItemUnitOfMeasure.Code, '<>%1', Item."Base Unit of Measure");
-        if ItemUnitOfMeasure.FindSet() then begin
+        // piece unit is sent when the item has extra units or a Piece Unit is set (it may equal the base unit)
+        if (not ItemUnitOfMeasure.IsEmpty()) or (Item."ASL.EFRIS.PieceUnitOfMeasure" <> '') then begin
             // check EFRIS Piece Unit
             if Item."ASL.EFRIS.PieceUnitOfMeasure" = '' then Error(ErrMissingPieceUOM, Item."No.");
             // validate piece unit of measure
@@ -399,19 +400,26 @@ codeunit 50004 "ASL.EFRIS.EFRISInterface"
             // TODO: What is pieceUnit for?
             UploadItemObject.Add('havePieceUnit', '101');
             UploadItemObject.Add('pieceMeasureUnit', UnitOfMeasure."ASL.EFRIS.EFRISUOMCode");
-            UploadItemObject.Add('pieceUnitPrice', Format(Round(Item."Unit Price" * PieceUnitOfMeasure."Qty. per Unit of Measure", 0.01, '<'), 0, 1));
-            UploadItemObject.Add('packageScaledValue', Format(PieceUnitOfMeasure."Qty. per Unit of Measure", 0, 1));
+            if Item."ASL.EFRIS.PieceUnitOfMeasure" = Item."Base Unit of Measure" then begin
+                // same unit as measureUnit: URA requires packageScaledValue = pieceScaledValue = 1 (errors 677/678)
+                UploadItemObject.Add('pieceUnitPrice', Format(Item."Unit Price", 0, 1));
+                UploadItemObject.Add('packageScaledValue', '1');
+            end else begin
+                UploadItemObject.Add('pieceUnitPrice', Format(Round(Item."Unit Price" * PieceUnitOfMeasure."Qty. per Unit of Measure", 0.01, '<'), 0, 1));
+                UploadItemObject.Add('packageScaledValue', Format(PieceUnitOfMeasure."Qty. per Unit of Measure", 0, 1));
+            end;
             UploadItemObject.Add('pieceScaledValue', '1');
-            if ItemUnitOfMeasure.Count > 1 then
+            // add other units (all non-base units except the piece unit)
+            if ItemUnitOfMeasure.FindSet() then
+                repeat // skip piece unit
+                    if ItemUnitOfMeasure.Code <> Item."ASL.EFRIS.PieceUnitOfMeasure" then begin
+                        if not AddItemUnit(ItemUnitOfMeasure, Item."Unit Price", OtherUnits) then Error(GetLastErrorText()); // rethrow
+                    end;
+                until ItemUnitOfMeasure.Next() = 0;
+            if OtherUnits.Count() > 0 then
                 UploadItemObject.Add('haveOtherUnit', '101')
             else
                 UploadItemObject.Add('haveOtherUnit', '102');
-            // add other units
-            repeat // skip piece unit
-                if ItemUnitOfMeasure.Code <> Item."ASL.EFRIS.PieceUnitOfMeasure" then begin
-                    if not AddItemUnit(ItemUnitOfMeasure, Item."Unit Price", OtherUnits) then Error(GetLastErrorText()); // rethrow
-                end;
-            until ItemUnitOfMeasure.Next() = 0;
             UploadItemObject.Add('goodsOtherUnits', OtherUnits);
         end
         else begin

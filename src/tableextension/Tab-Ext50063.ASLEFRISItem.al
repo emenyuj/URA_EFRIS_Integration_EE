@@ -35,7 +35,7 @@ tableextension 50063 "ASL.EFRIS.Item" extends Item
             var
             begin
                 if "Base Unit of Measure" = '' then Error(ErrMissingBaseUnitOfMeasure);
-                if "ASL.EFRIS.PieceUnitOfMeasure" = "Base Unit of Measure" then Error(ErrPieceUnitSameAsBaseUnit);
+                // Piece Unit may equal the Base Unit: URA accepts it when packageScaledValue = pieceScaledValue = 1
             end;
         }
         field(70615584; "ASL.EFRIS.UploadStatus"; Enum "ASL.EFRIS.UploadStatus")
@@ -94,6 +94,5 @@ tableextension 50063 "ASL.EFRIS.Item" extends Item
     }
     var
         ErrMissingBaseUnitOfMeasure: TextConst ENU = 'Base Unit of Measure must be specified before Piece Unit of Measure';
-        ErrPieceUnitSameAsBaseUnit: TextConst ENU = 'Piece Unit of Measure must not be the same as Base Unit of Measure';
         ErrCommodityCategoryNotLeaf: TextConst ENU = 'Commodity Category ''%1'' is  not a leas node';
 }
